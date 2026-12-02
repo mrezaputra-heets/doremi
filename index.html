@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=3.0">
+  <meta name="theme-color" content="#0B1F36">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:;">
+  <title>MAG PDF Signer V3 — Lokal & Offline</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="brand">
+      <img src="./icons/icon.svg" alt="MAG Signer" class="brand-icon">
+      <div>
+        <div class="brand-title">MAG PDF Signer V3</div>
+        <div class="brand-sub">
+          <span class="pill-offline">🔒 100% Lokal & Offline • Zero Transmission</span>
+          <span>UU PDP &amp; UU ITE Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="header-actions">
+      <button id="btnVaultStatus" class="btn btn-gold btn-sm" type="button">🔐 Buka Brankas PIN</button>
+      <button id="btnSetupSignature" class="btn btn-header btn-sm" type="button">✍️ Atur TTD &amp; PIN</button>
+      <button id="btnPickFolder" class="btn btn-header btn-sm" type="button">📁 Pilih Folder Induk TTD AMAG</button>
+      <button id="btnScanImport" class="btn btn-header btn-sm hidden" type="button">📥 Scan Import</button>
+      <button id="btnHistory" class="btn btn-header btn-sm" type="button">📜 Riwayat &amp; Audit</button>
+    </div>
+  </header>
+
+  <main class="app-main">
+    <!-- Unified Multi-File Dropzone & 4 Category Menu -->
+    <section class="dropzone-panel" aria-label="Area unggah PDF dan kategori">
+      <div id="dropzoneBox" class="dropzone-box">
+        <div class="dropzone-info">
+          <div class="dropzone-emoji">📄</div>
+          <div>
+            <div class="dropzone-title">Unified Dropzone (1 hingga 50+ File PDF Campuran)</div>
+            <div class="dropzone-desc">
+              Seret &amp; lepas file PDF ke sini atau pilih banyak file sekaligus. Seluruh analisis, deteksi teks, &amp; flattening berjalan murni di RAM perangkat.
+            </div>
+          </div>
+        </div>
+        <div class="dropzone-actions">
+          <input id="pdfFileInput" type="file" accept="application/pdf,.pdf" multiple class="hidden">
+          <button id="btnPickPdfs" class="btn btn-primary" type="button">➕ Pilih Banyak File PDF</button>
+        </div>
+      </div>
+
+      <div class="category-toolbar">
+        <div class="category-pills" role="group" aria-label="Mode Klasifikasi Dokumen">
+          <span style="font-size:12px;font-weight:700;color:#475569;margin-right:4px;">Mode Masuk:</span>
+          <button class="cat-pill active" data-cat="auto" type="button">✨ Auto-Klasifikasi</button>
+          <button class="cat-pill" data-cat="Renewal Notice" type="button">Renewal Notice</button>
+          <button class="cat-pill" data-cat="Claim Payment" type="button">Claim Payment</button>
+          <button class="cat-pill" data-cat="Pengajuan Dana" type="button">Pengajuan Dana</button>
+          <button class="cat-pill" data-cat="Dokumen Lain" type="button">Dokumen Lain</button>
+        </div>
+
+        <div class="folder-status-bar">
+          <span id="folderBadge" class="folder-badge">📁 Folder TTD AMAG belum terhubung (Mode Cepat aktif)</span>
+          <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;font-weight:600;">
+            <input id="chkFlattenAll" type="checkbox" checked>
+            <span>Full Flatten (Anti-Ekstraksi)</span>
+          </label>
+        </div>
+      </div>
+    </section>
+
+    <!-- Responsive Split-View (Tablet/Desktop) & Batch Carousel (Mobile) -->
+    <section class="workspace-grid">
+      <!-- Left: Queue List (Newest First + Pinned Anomalies) -->
+      <aside id="queueCard" class="panel-card queue-card">
+        <div class="panel-header">
+          <span class="panel-title">Antrean Dokumen</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            <button id="btnToggleSortMode" class="btn btn-outline btn-sm" type="button" title="Urutan daftar">📌 Pin ⚠️ di Atas</button>
+            <button id="btnClearQueue" class="btn btn-outline btn-sm" type="button">Bersihkan</button>
+          </div>
+        </div>
+
+        <div class="queue-controls">
+          <div class="queue-stats">
+            <span id="statTotal" class="stat-chip">0 File</span>
+            <span id="statValid" class="stat-chip valid">✓ 0</span>
+            <span id="statWarn" class="stat-chip warn">⚠️ 0</span>
+          </div>
+          <select id="queueFilter" class="select-inline" aria-label="Filter antrean">
+            <option value="all">Semua Status</option>
+            <option value="warning">Hanya ⚠️ Cek Posisi</option>
+            <option value="valid">Hanya ✓ Valid</option>
+          </select>
+        </div>
+
+        <div id="queueList" class="queue-list">
+          <div class="queue-empty">
+            Belum ada PDF di antrean.<br>
+            Unggah 1–50+ file PDF di atas, gunakan <strong>Scan Import</strong> dari folder <em>TTD AMAG</em>, atau bagikan PDF langsung dari email HP/tablet.
+          </div>
+        </div>
+
+        <div class="batch-export-bar">
+          <div id="batchProgressWrap" class="hidden">
+            <div style="display:flex;justify-content:space-between;font-size:11px;font-weight:700;margin-bottom:4px;">
+              <span id="batchProgressText">Memproses...</span>
+              <span id="batchProgressPct">0%</span>
+            </div>
+            <div class="progress-bar-wrap"><div id="batchProgressFill" class="progress-bar-fill"></div></div>
+          </div>
+
+          <div class="export-btn-row">
+            <button id="btnSignAndZipEmail" class="btn btn-primary btn-sm" type="button" disabled>📦 Mode Cepat (.ZIP Email)</button>
+            <button id="btnSignAndQuickDownload" class="btn btn-outline btn-sm" type="button" disabled>⬇️ Unduh Langsung</button>
+          </div>
+          <button id="btnSignAndArchiveSubfolders" class="btn btn-emerald" type="button" disabled>
+            🗂️ Mode Arsip 4 Subfolder (TTD AMAG/Export)
+          </button>
+        </div>
+      </aside>
+
+      <!-- Right: Zoomable Preview + Mobile Carousel + QA & Fine-Tune Inspector -->
+      <section id="previewCard" class="panel-card preview-card">
+        <!-- Mobile Batch Preview Carousel Header -->
+        <div id="mobileCarouselBar" class="mobile-carousel-bar">
+          <button id="btnCarouselPrev" class="btn btn-header btn-sm" type="button">‹ Sebelumnya</button>
+          <span id="carouselCounter" style="font-size:12px;font-weight:700;">0 / 0</span>
+          <button id="btnCarouselNext" class="btn btn-header btn-sm" type="button">Berikutnya ›</button>
+        </div>
+
+        <div class="preview-toolbar">
+          <div class="preview-doc-head">
+            <strong id="previewDocName" style="font-size:13px;color:#0B1F36;">Pratinjau Dokumen</strong>
+            <select id="previewCategorySelect" class="select-inline" aria-label="Kategori dokumen terpilih" disabled>
+              <option value="Renewal Notice">Renewal Notice</option>
+              <option value="Claim Payment">Claim Payment</option>
+              <option value="Pengajuan Dana">Pengajuan Dana</option>
+              <option value="Dokumen Lain">Dokumen Lain</option>
+            </select>
+            <button id="btnClaimToggle" class="btn btn-gold btn-sm hidden" type="button">
+              ⇄ Kanan Bawah ⇄ Kanan Atas
+            </button>
+          </div>
+
+          <div class="preview-controls-group">
+            <button id="btnPrevPage" class="btn btn-outline btn-sm" type="button" disabled>‹</button>
+            <span id="pageLabel" style="font-size:12px;font-weight:700;min-width:52px;text-align:center;">Hal -/-</span>
+            <button id="btnNextPage" class="btn btn-outline btn-sm" type="button" disabled>›</button>
+            <button id="btnZoomOut" class="btn btn-outline btn-sm" type="button" disabled>−</button>
+            <span id="zoomLabel" style="font-size:12px;font-weight:700;min-width:44px;text-align:center;">100%</span>
+            <button id="btnZoomIn" class="btn btn-outline btn-sm" type="button" disabled>+</button>
+            <button id="btnZoomFit" class="btn btn-outline btn-sm" type="button" disabled>Fit</button>
+          </div>
+        </div>
+
+        <div id="previewStage" class="preview-stage">
+          <div id="previewEmptyState" style="color:#E2E8F0;text-align:center;margin:auto;max-width:340px;font-size:13px;">
+            Pilih dokumen dari antrean atau unggah PDF untuk melihat pratinjau penempatan tanda tangan adaptif.
+          </div>
+          <div id="previewCanvasWrap" class="preview-canvas-wrap hidden">
+            <canvas id="pdfPreviewCanvas"></canvas>
+            <div id="boxGuideOverlay" class="box-guide-overlay hidden"></div>
+            <div id="sigDragOverlay" class="sig-drag-overlay hidden" title="Seret untuk geser posisi tanda tangan">
+              <img id="sigOverlayImg" alt="Tanda tangan transparan">
+            </div>
+          </div>
+        </div>
+
+        <div id="inspectorPanel" class="inspector-panel">
+          <div id="qaAlertBox" class="qa-alert-box valid hidden">
+            <div>
+              <strong id="qaBadgeText">✓ Posisi Valid</strong>
+              <span id="qaDetailText" style="margin-left:8px;"></span>
+            </div>
+            <span id="qaRuleNote" style="font-size:11px;opacity:0.9;"></span>
+          </div>
+
+          <div class="finetune-grid">
+            <div class="nudge-pad">
+              <span style="font-size:12px;font-weight:700;color:#334155;">Geser X/Y:</span>
+              <button id="btnNudgeLeft" class="btn btn-outline btn-sm" type="button" disabled>←</button>
+              <button id="btnNudgeUp" class="btn btn-outline btn-sm" type="button" disabled>↑</button>
+              <button id="btnNudgeDown" class="btn btn-outline btn-sm" type="button" disabled>↓</button>
+              <button id="btnNudgeRight" class="btn btn-outline btn-sm" type="button" disabled>→</button>
+              <button id="btnRecomputeAuto" class="btn btn-outline btn-sm" type="button" disabled>↺ Auto</button>
+            </div>
+
+            <div class="slider-group">
+              <label for="scaleRange">Skala: <span id="scaleValLabel">100%</span></label>
+              <input id="scaleRange" type="range" min="40" max="200" value="100" disabled>
+              <button id="btnSignCurrentOne" class="btn btn-emerald btn-sm" type="button" disabled>
+                ✓ Tandatangani &amp; Unduh (_SIGNED.pdf)
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <!-- Modal 1: Unlock PIN 6 Digit -->
+  <div id="pinUnlockModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="pinUnlockTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div id="pinUnlockTitle" class="modal-title">🔐 Buka Brankas Tanda Tangan AES</div>
+        <button id="btnClosePinModal" class="btn btn-outline btn-sm" type="button">Tutup</button>
+      </div>
+      <form id="pinUnlockForm" class="modal-body">
+        <div class="info-note">
+          Tanda tangan transparan Anda tersimpan terenkripsi <strong>AES-GCM 256-bit</strong> di <code>localStorage</code> perangkat ini. Masukkan PIN 6 digit untuk membukanya ke memori RAM sesi ini.
+        </div>
+        <div>
+          <label class="form-label" for="unlockPinInput">PIN 6 Digit</label>
+          <input id="unlockPinInput" class="pin-input" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="••••••" autocomplete="off" required>
+        </div>
+        <div id="unlockPinError" class="error-text hidden"></div>
+        <div style="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;">
+          <button id="btnOpenStudioFromUnlock" class="btn btn-outline btn-sm" type="button">Ganti TTD / Reset PIN</button>
+          <button class="btn btn-primary" type="submit">🔓 Buka Tanda Tangan</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 2: Signature Background Removal & AES PIN Setup Studio -->
+  <div id="sigStudioModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="sigStudioTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <div id="sigStudioTitle" class="modal-title">✍️ Studio Tanda Tangan Transparan &amp; Enkripsi PIN AES</div>
+        <button id="btnCloseStudioModal" class="btn btn-outline btn-sm" type="button">Tutup</button>
+      </div>
+      <form id="sigStudioForm" class="modal-body">
+        <div class="info-note">
+          Unggah foto/scan tanda tangan berlatar putih <strong>sekali saja</strong>. Aplikasi menghapus latar putih menjadi 100% transparan (RGBA), menajamkan tinta, lalu mengenkripsinya dengan <strong>AES-GCM + PIN 6 digit</strong> di perangkat Anda.
+        </div>
+
+        <div>
+          <label class="form-label" for="sigUploadInput">1. Unggah Gambar Tanda Tangan (PNG / JPG / WEBP)</label>
+          <input id="sigUploadInput" type="file" accept="image/png,image/jpeg,image/webp" class="select-inline" style="width:100%;padding:8px;">
+        </div>
+
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;">
+          <div>
+            <label class="form-label" for="bgSensRange">Sensitivitas Hapus Latar Putih: <span id="bgSensVal">34</span></label>
+            <input id="bgSensRange" type="range" min="12" max="75" value="34" style="width:100%;">
+          </div>
+          <div>
+            <label class="form-label" for="inkBoostRange">Ketajaman &amp; Kepekatan Tinta: <span id="inkBoostVal">1.35x</span></label>
+            <input id="inkBoostRange" type="range" min="100" max="200" value="135" style="width:100%;">
+          </div>
+        </div>
+
+        <div class="checkerboard-preview">
+          <span id="sigPreviewPlaceholder" style="color:#64748B;font-size:13px;">Pratinjau tanda tangan transparan (RGBA) akan muncul di sini</span>
+          <img id="sigStudioPreviewImg" class="hidden" alt="Hasil transparansi tanda tangan">
+        </div>
+        <div id="sigStudioStats" style="font-size:12px;color:#475569;"></div>
+
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;">
+          <div>
+            <label class="form-label" for="setupPin1">2. Buat PIN 6 Digit</label>
+            <input id="setupPin1" class="pin-input" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="••••••" autocomplete="new-password" required>
+          </div>
+          <div>
+            <label class="form-label" for="setupPin2">Ulangi PIN 6 Digit</label>
+            <input id="setupPin2" class="pin-input" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="••••••" autocomplete="new-password" required>
+          </div>
+        </div>
+
+        <div id="sigStudioError" class="error-text hidden"></div>
+
+        <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;">
+          <button id="btnSaveEncryptedSig" class="btn btn-emerald" type="submit" disabled>🔐 Enkripsi AES &amp; Simpan Lokal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal 3: Audit & Export History (Newest First) -->
+  <div id="historyModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal-card wide">
+      <div class="modal-head">
+        <div id="historyTitle" class="modal-title">📜 Riwayat Ekspor &amp; Jejak Audit UU ITE (Terbaru di Atas)</div>
+        <div style="display:flex;gap:8px;">
+          <button id="btnClearHistory" class="btn btn-outline btn-sm" type="button">Hapus Log</button>
+          <button id="btnCloseHistoryModal" class="btn btn-outline btn-sm" type="button">Tutup</button>
+        </div>
+      </div>
+      <div class="modal-body">
+        <div id="historyList" class="history-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Local Offline Libraries (Zero External Network Requests) -->
+  <script src="./vendor/pdf.min.js"></script>
+  <script src="./vendor/pdf-lib.min.js"></script>
+  <script src="./vendor/jszip.min.js"></script>
+  <script src="./js/db.js"></script>
+  <script src="./js/crypto-vault.js"></script>
+  <script src="./js/signature-processor.js"></script>
+  <script src="./js/pdf-analyzer.js"></script>
+  <script src="./js/pdf-signer.js"></script>
+  <script src="./js/fs-sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
